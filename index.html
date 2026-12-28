@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#2563EB" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Cube Coach" />
+  <title>Cube Coach — 2×2 &amp; 3×3 Solver + Lessons</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <svg class="brand-logo" viewBox="0 0 36 36" width="34" height="34" aria-hidden="true">
+            <rect x="2" y="2" width="32" height="32" rx="8" fill="#18223A"/>
+            <rect x="6" y="6" width="7" height="7" rx="1.8" fill="#FACC15"/>
+            <rect x="14.5" y="6" width="7" height="7" rx="1.8" fill="#16A34A"/>
+            <rect x="23" y="6" width="7" height="7" rx="1.8" fill="#F97316"/>
+            <rect x="6" y="14.5" width="7" height="7" rx="1.8" fill="#DC2626"/>
+            <rect x="14.5" y="14.5" width="7" height="7" rx="1.8" fill="#FFFFFF"/>
+            <rect x="23" y="14.5" width="7" height="7" rx="1.8" fill="#2563EB"/>
+            <rect x="6" y="23" width="7" height="7" rx="1.8" fill="#2563EB"/>
+            <rect x="14.5" y="23" width="7" height="7" rx="1.8" fill="#FACC15"/>
+            <rect x="23" y="23" width="7" height="7" rx="1.8" fill="#16A34A"/>
+          </svg>
+          <div class="brand-text">
+            <span class="brand-name">Cube Coach</span>
+            <span class="brand-sub">Solver &amp; Layer Lessons</span>
+          </div>
+        </div>
+
+        <div class="topbar-controls">
+          <div class="size-toggle" role="group" aria-label="Cube size">
+            <button type="button" class="size-btn" data-size="2" aria-pressed="false">2×2</button>
+            <button type="button" class="size-btn active" data-size="3" aria-pressed="true">3×3</button>
+          </div>
+
+          <div class="stars-pill" id="starsPill" title="Badges earned">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="#F59E0B" aria-hidden="true">
+              <path d="M12 2l2.9 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l7.1-1.01L12 2z"/>
+            </svg>
+            <span id="starsCount">0/12</span>
+          </div>
+
+          <button type="button" class="icon-btn" id="soundToggle" aria-label="Toggle sound" title="Toggle sound">
+            <svg id="soundOnIcon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+            </svg>
+            <svg id="soundOffIcon" class="hidden" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+              <line x1="23" y1="9" x2="17" y2="15"/>
+              <line x1="17" y1="9" x2="23" y2="15"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <nav class="tabbar" role="tablist" aria-label="Main sections">
+        <button type="button" class="tab-btn active" role="tab" data-tab="solver" aria-selected="true" id="tab-solver">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/>
+            <rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>
+          </svg>
+          <span>Solver</span>
+        </button>
+        <button type="button" class="tab-btn" role="tab" data-tab="learn" aria-selected="false" id="tab-learn">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/>
+          </svg>
+          <span>Learn</span>
+        </button>
+        <button type="button" class="tab-btn" role="tab" data-tab="practice" aria-selected="false" id="tab-practice">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5"/><path d="M9 2h6"/>
+          </svg>
+          <span>Practice</span>
+        </button>
+      </nav>
+    </header>
+
+    <main class="main-content">
+      <!-- ==================== SOLVER TAB ==================== -->
+      <section class="panel active" id="panel-solver" role="tabpanel" aria-labelledby="tab-solver">
+        <div class="solver-grid">
+          <!-- Left: 3D Preview + Solution Player -->
+          <div class="solver-left">
+            <div class="card stage-card">
+              <div class="stage-header">
+                <div class="orient-badge" id="solverOrientTip">
+                  <span class="dot dot-y"></span> Yellow Top &middot; <span class="dot dot-g"></span> Green Front
+                </div>
+                <button type="button" class="btn btn-ghost btn-sm" id="solverResetView">Reset View</button>
+              </div>
+              <div class="cube-viewport" id="solver3d" aria-label="Interactive 3D Rubik's Cube"></div>
+              <p class="viewport-hint">Drag anywhere on the cube to spin and inspect all sides.</p>
+            </div>
+
+            <!-- Solution Player (shown after solving) -->
+            <div class="card solution-card hidden" id="solutionCard">
+              <div class="solution-head">
+                <div>
+                  <h2 class="section-title" id="solutionTitle">Solution Ready!</h2>
+                  <p class="muted-text" id="solutionSubtitle">0 moves</p>
+                </div>
+                <button type="button" class="btn btn-ghost btn-sm" id="editStickersBtn">Edit Cube</button>
+              </div>
+
+              <div class="stage-pills hidden" id="beginnerStagePills"></div>
+
+              <div class="current-move-box" id="currentMoveBox">
+                <div class="move-hero" id="currentMoveNotation">Ready</div>
+                <div class="move-desc-wrap">
+                  <div class="move-step-label" id="currentMoveStep">Step 0 of 0</div>
+                  <div class="move-english" id="currentMoveEnglish">Tap Play or Next to watch step by step!</div>
+                </div>
+              </div>
+
+              <div class="playback-bar">
+                <button type="button" class="btn btn-soft" id="solRestart" aria-label="Restart solution">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+                </button>
+                <button type="button" class="btn btn-soft" id="solBack" aria-label="Previous move">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+                  <span>Back</span>
+                </button>
+                <button type="button" class="btn btn-primary" id="solPlay" aria-label="Play or pause">
+                  <svg id="solPlayIcon" viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+                  <svg id="solPauseIcon" class="hidden" viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+                  <span id="solPlayLabel">Play</span>
+                </button>
+                <button type="button" class="btn btn-soft" id="solNext" aria-label="Next move">
+                  <span>Next</span>
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                </button>
+              </div>
+
+              <div class="speed-row">
+                <span class="speed-label">Speed:</span>
+                <div class="speed-group" role="group" aria-label="Animation speed">
+                  <button type="button" class="speed-btn" data-speed="0.5">Slow</button>
+                  <button type="button" class="speed-btn active" data-speed="1">Normal</button>
+                  <button type="button" class="speed-btn" data-speed="2">Fast</button>
+                </div>
+              </div>
+
+              <div class="move-cards-list" id="solutionMoveCards" aria-label="Solution move cards"></div>
+            </div>
+          </div>
+
+          <!-- Right: Sticker Entry & Solve Controls -->
+          <div class="solver-right">
+            <div class="card painter-card">
+              <div class="painter-head">
+                <h1 class="section-title">Paint Your Scrambled Cube</h1>
+                <p class="muted-text" id="painterGuide">
+                  Hold your cube with <strong>Yellow center on Top</strong> and <strong>Green center facing You</strong>. Pick a color, then tap each sticker!
+                </p>
+              </div>
+
+              <div class="palette-bar" id="colorPalette" role="radiogroup" aria-label="Sticker color palette"></div>
+
+              <div class="net-wrap" id="cubeNet" aria-label="Unfolded cube sticker net"></div>
+
+              <div class="quick-actions">
+                <button type="button" class="btn btn-soft btn-sm" id="btnScrambleInput">Random Scramble</button>
+                <button type="button" class="btn btn-soft btn-sm" id="btnResetInput">Reset Solved</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="btnClearInput">Clear</button>
+              </div>
+
+              <div class="method-row">
+                <span class="method-label">Solve Style:</span>
+                <div class="method-toggle" role="group" aria-label="Solve method">
+                  <button type="button" class="method-btn active" data-method="optimal" id="methodOptimal">Fastest Solve</button>
+                  <button type="button" class="method-btn" data-method="beginner" id="methodBeginner">Beginner Method</button>
+                </div>
+              </div>
+
+              <div class="error-banner hidden" id="solverError" role="alert"></div>
+
+              <button type="button" class="btn btn-success btn-lg full-width" id="btnSolve">
+                <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>
+                </svg>
+                <span id="btnSolveText">Solve My Cube!</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== LEARN TAB ==================== -->
+      <section class="panel" id="panel-learn" role="tabpanel" aria-labelledby="tab-learn">
+        <div class="card learn-progress-card">
+          <div class="learn-progress-top">
+            <div>
+              <h1 class="section-title" id="learnHeading">3×3 Layer-by-Layer Path</h1>
+              <p class="muted-text" id="learnProgressText">Complete each lesson's Try It! practice to earn your Cube Coach badges.</p>
+            </div>
+            <div class="progress-badge-count" id="learnBadgeCount">0 / 8 Done</div>
+          </div>
+          <div class="progress-track" aria-hidden="true">
+            <div class="progress-fill" id="learnProgressBar" style="width: 0%"></div>
+          </div>
+          <div class="lesson-strip" id="lessonStrip" role="list"></div>
+        </div>
+
+        <div class="learn-workspace">
+          <!-- Left: 3D Demo / Practice Cube -->
+          <div class="card learn-cube-card">
+            <div class="learn-mode-bar">
+              <div class="mode-switch" role="group" aria-label="Lesson mode">
+                <button type="button" class="mode-btn active" data-lmode="demo" id="lmodeDemo">Watch Demo</button>
+                <button type="button" class="mode-btn" data-lmode="practice" id="lmodePractice">Try It!</button>
+              </div>
+              <button type="button" class="btn btn-ghost btn-sm" id="learnResetView">Reset View</button>
+            </div>
+
+            <div class="cube-viewport" id="learn3d" aria-label="Lesson 3D cube"></div>
+
+            <!-- Demo Controls -->
+            <div class="demo-controls" id="learnDemoControls">
+              <div class="demo-status" id="learnDemoStatus">Tap Play Demo to watch this move step by step!</div>
+              <div class="playback-bar">
+                <button type="button" class="btn btn-soft" id="demoReset">Reset</button>
+                <button type="button" class="btn btn-primary" id="demoPlay">Play Demo</button>
+                <button type="button" class="btn btn-soft" id="demoStep">Next Step</button>
+              </div>
+            </div>
+
+            <!-- Practice ("Try It!") Controls -->
+            <div class="practice-controls hidden" id="learnPracticeControls">
+              <div class="try-feedback" id="tryFeedback">Follow the highlighted move button (or swipe the cube)!</div>
+              <div class="try-progress-chips" id="tryProgressChips"></div>
+              <div class="move-keypad" id="learnKeypad"></div>
+              <div class="try-footer-row">
+                <button type="button" class="btn btn-soft btn-sm" id="tryUndo">Undo</button>
+                <button type="button" class="btn btn-soft btn-sm" id="tryReset">Restart Case</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="tryToggleHint">Hide Hint</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Lesson Explanation, Case Pictures & Algorithm -->
+          <div class="card learn-info-card">
+            <div class="lesson-header-row">
+              <span class="lesson-pill" id="lessonStepPill">Step 1</span>
+              <span class="badge-earned hidden" id="lessonDoneBadge">Badge Earned!</span>
+            </div>
+            <h2 class="lesson-title" id="lessonTitle">Lesson Title</h2>
+            <p class="lesson-explain" id="lessonExplain"></p>
+
+            <div class="cases-row" id="lessonCases"></div>
+
+            <div class="alg-box">
+              <div class="alg-box-label">Algorithm</div>
+              <div class="alg-chips" id="lessonAlgChips"></div>
+            </div>
+
+            <div class="memory-box">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#B45309" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M9 18h6"/><path d="M10 22h4"/>
+                <path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14"/>
+              </svg>
+              <div>
+                <div class="memory-title">Memory Trick</div>
+                <div class="memory-text" id="lessonMemory"></div>
+              </div>
+            </div>
+
+            <div class="lesson-nav-row">
+              <button type="button" class="btn btn-soft" id="btnPrevLesson">Previous</button>
+              <button type="button" class="btn btn-primary" id="btnStartTry">Try It Now!</button>
+              <button type="button" class="btn btn-soft" id="btnNextLesson">Next Lesson</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== PRACTICE TAB ==================== -->
+      <section class="panel" id="panel-practice" role="tabpanel" aria-labelledby="tab-practice">
+        <div class="practice-grid">
+          <div class="card practice-cube-card">
+            <div class="stage-header">
+              <h1 class="section-title" id="practiceTitle">Virtual 3×3 Cube</h1>
+              <div class="stage-header-btns">
+                <button type="button" class="btn btn-soft btn-sm" id="pracUndo">Undo</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="pracResetCube">Solved</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="pracResetView">Reset View</button>
+              </div>
+            </div>
+
+            <div class="cube-viewport" id="practice3d" aria-label="Interactive practice 3D cube"></div>
+            <div class="solved-banner hidden" id="practiceSolvedBanner">Awesome!! You solved the cube!</div>
+            <div class="move-keypad" id="practiceKeypad"></div>
+          </div>
+
+          <div class="practice-right">
+            <div class="card scramble-card">
+              <div class="scramble-head">
+                <h2 class="section-title">Scramble Generator</h2>
+                <button type="button" class="btn btn-soft btn-sm" id="btnNewScramble">New Scramble</button>
+              </div>
+              <div class="scramble-text" id="scrambleDisplay"></div>
+              <button type="button" class="btn btn-primary full-width" id="btnApplyScramble">Scramble Virtual Cube</button>
+            </div>
+
+            <div class="card timer-card">
+              <h2 class="section-title">Speed Timer</h2>
+              <button type="button" class="timer-pad" id="timerPad" aria-label="Start or stop timer">
+                <span class="timer-digits" id="timerDisplay">00.00</span>
+                <span class="timer-sub" id="timerHint">Tap here (or press Space) to Start!</span>
+              </button>
+
+              <div class="timer-stats">
+                <div class="stat-tile">
+                  <span class="stat-label">Best Time</span>
+                  <span class="stat-val" id="statBest">--</span>
+                </div>
+                <div class="stat-tile">
+                  <span class="stat-label">Avg of 5</span>
+                  <span class="stat-val" id="statAo5">--</span>
+                </div>
+                <div class="stat-tile">
+                  <span class="stat-label">Solves</span>
+                  <span class="stat-val" id="statCount">0</span>
+                </div>
+              </div>
+
+              <div class="times-head">
+                <span class="muted-text">Recent Solves</span>
+                <button type="button" class="btn btn-ghost btn-xs" id="btnClearTimes">Clear</button>
+              </div>
+              <ol class="times-list" id="timesList"></ol>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <span>Cube Coach &middot; Works offline</span>
+      <a
+        class="suggest-link"
+        href="https://form.jotform.com/263617171599064"
+        target="_blank"
+        rel="noopener noreferrer"
+      >Suggest an idea</a>
+    </footer>
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
