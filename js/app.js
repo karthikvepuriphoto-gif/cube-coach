@@ -2,12 +2,15 @@
 import {
   COLORS, COLOR_ORDER, FACES, SOLVED_FACE_COLOR,
   createSolved, applyMove, applyMoves, isSolved,
-  describeMove, invertMove, generateScramble, validateCube,
+  describeMove, invertMove, generateScramble, validateCube, nextStickerColor,
 } from './cube-model.js';
 import { solve2x2Optimal, solve2x2Beginner } from './solver-2x2.js';
 import { solve3x3Beginner } from './solver-3x3-beginner.js';
 import { Cube3D } from './cube-3d.js';
-import { getLessonsForSize, LESSONS_3x3, LESSONS_2x2 } from './lessons-data.js';
+import { getLessonsForSize, LESSONS_3x3, LESSONS_2x2, lessonStartState, lessonStateAfter } from './lessons-data.js';
+import { ENTRY_GUIDE, neighborIndices, faceName } from './entry-guide.js';
+import { diagnoseCube } from './diagnostics.js';
+import { FLIP, applySolutionMove } from './orientation.js';
 import { sound } from './sound.js';
 
 const PROGRESS_KEY = 'cube-coach-progress-v1';
@@ -64,6 +67,9 @@ const app = {
   tab: 'solver',
   // Solver
   selectedColor: 'W',
+  entryMode: 'cycle',
+  guideFace: 'F',
+  suspectFace: null,
   inputState: createSolved(3),
   solveMethod: 'optimal', // 'optimal' | 'beginner'
   solutionMoves: [],
@@ -242,29 +248,66 @@ function switchSize(newSize) {
 // ============================================================
 // SOLVER TAB — PALETTE, 2D NET & VALIDATION
 // ============================================================
+// ============================================================
+// SOLVER TAB — PALETTE, 2D NET & VALIDATION
+// ============================================================
+const TAP_GUIDE = '<strong>Tap a sticker to change its color.</strong> Keep tapping until it matches your cube. Colors that already have all their stickers may be skipped.';
+
 function updateSolverGuideText() {
   const guide = document.getElementById('painterGuide');
+  const hold = app.size === 3
+    ? 'Hold your 3×3 with <strong>White center on Top</strong> and <strong>Green center facing You</strong>. Red is on the Right, and Yellow is on the Bottom.'
+    : 'Hold your 2×2 with <strong>White on Top</strong> and <strong>Green facing You</strong>. Red is on the Right, and Yellow is on the Bottom. Keep it steady while you copy each face.';
+  const how = app.entryMode === 'palette'
+    ? 'Pick a color from the palette, then tap each sticker to paint it.'
+    : TAP_GUIDE;
+  guide.innerHTML = hold + ' ' + how;
+  updateSolverOrientation(false);
+}
+
+function updateSolverOrientation(flipped = false) {
   const tip = document.getElementById('solverOrientTip');
-  if (app.size === 3) {
-    guide.innerHTML = 'Hold your 3×3 with <strong>Yellow center on Top</strong> and <strong>Green center facing You</strong>. Pick a color, then tap each sticker!';
-    tip.innerHTML = '<span class="dot dot-y"></span> Yellow Top &middot; <span class="dot dot-g"></span> Green Front';
+  if (flipped) {
+    tip.innerHTML = '<span class="dot dot-y"></span> Yellow Top &middot; White Bottom &middot; Green Front';
+  } else if (app.size === 3) {
+    tip.innerHTML = '<span class="dot dot-w"></span> White Top &middot; <span class="dot dot-g"></span> Green Front';
   } else {
-    guide.innerHTML = "Hold your 2×2 cube steady, pick a color below, and tap each face's 4 stickers!";
-    tip.innerHTML = '<span class="dot dot-y"></span> 2×2 Preview &middot; Drag to Spin';
+    tip.innerHTML = '<span class="dot dot-w"></span> White Top &middot; <span class="dot dot-g"></span> Green Front';
   }
+  tip.dataset.hold = flipped ? 'yellow-top' : 'white-top';
+}
+
+function colorCounts() {
+  const counts = { W: 0, Y: 0, G: 0, B: 0, R: 0, O: 0 };
+  for (const c of app.inputState) if (counts[c] !== undefined) counts[c]++;
+  return counts;
 }
 
 function renderPalette() {
   const wrap = document.getElementById('colorPalette');
   const targetPerColor = app.size * app.size;
-  const counts = { W: 0, Y: 0, G: 0, B: 0, R: 0, O: 0 };
-  for (const c of app.inputState) if (counts[c] !== undefined) counts[c]++;
+  const counts = colorCounts();
+  const palette = app.entryMode === 'palette';
+  wrap.classList.toggle('count-only', !palette);
+  wrap.setAttribute('role', palette ? 'radiogroup' : 'list');
+  wrap.setAttribute('aria-label', palette ? 'Sticker color palette' : 'Sticker color counts');
+
+  const toggle = document.getElementById('btnPaletteToggle');
+  toggle.textContent = palette ? 'Use tap-to-change' : 'Pick from palette';
+  toggle.setAttribute('aria-pressed', String(palette));
 
   wrap.innerHTML = COLOR_ORDER.map((code) => {
     const info = COLORS[code];
     const cnt = counts[code];
     const cls = cnt === targetPerColor ? 'ok' : cnt > targetPerColor ? 'over' : '';
-    const active = app.selectedColor === code ? 'active' : '';
+    const active = palette && app.selectedColor === code ? 'active' : '';
+    if (!palette) {
+      return `<div class="color-count ${cls}" role="listitem" data-color="${code}" aria-label="${info.name}: ${cnt} of ${targetPerColor}" title="${info.name}">
+        <span class="swatch-chip" style="background:${info.hex}"></span>
+        <span class="color-count-name">${info.name}</span>
+        <span class="swatch-count ${cls}">${cnt}/${targetPerColor}</span>
+      </div>`;
+    }
     return `
       <button type="button" class="swatch-btn ${active}" data-color="${code}" role="radio" aria-checked="${active ? 'true' : 'false'}">
         <span class="swatch-left">
@@ -285,17 +328,58 @@ function renderPalette() {
   });
 }
 
+function paintStickerElement(cell, idx) {
+  const N = app.size;
+  const face = FACES[Math.floor(idx / (N * N))];
+  const i = idx % (N * N);
+  const col = app.inputState[idx];
+  const locked = N === 3 && i === 4;
+  cell.style.background = col && COLORS[col] ? COLORS[col].hex : '#CBD5E1';
+  cell.dataset.color = col || '';
+  cell.setAttribute('aria-label', `${face} sticker ${i + 1}: ${col ? COLORS[col].name : 'blank'}${locked ? ' (locked center)' : ''}`);
+}
+
+function enterSticker(idx) {
+  const N = app.size;
+  if (N === 3 && idx % 9 === 4) return;
+  app.inputState[idx] = app.entryMode === 'palette'
+    ? app.selectedColor
+    : nextStickerColor(N, app.inputState, idx);
+  app.guideFace = FACES[Math.floor(idx / (N * N))];
+  sound.click();
+  hideSolutionPlayer();
+  clearSolverError();
+
+  // Keep the same DOM nodes so fast repeated taps always hit the same sticker.
+  const cell = document.querySelector(`#cubeNet .sticker-cell[data-idx="${idx}"]`);
+  if (cell) {
+    paintStickerElement(cell, idx);
+    popSticker(cell);
+  }
+  renderPalette();
+  renderFaceGuide();
+  solverCube3D.setState(app.inputState);
+}
+
+function popSticker(el) {
+  if (!el || !el.animate) return;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (el._pop) el._pop.cancel();
+  el._pop = el.animate([
+    { transform: 'scale(1)' },
+    { transform: 'scale(.84)', offset: .3 },
+    { transform: 'scale(1.1)', offset: .7 },
+    { transform: 'scale(1)' },
+  ], { duration: 180, easing: 'ease-out' });
+}
+
 function renderNet() {
   const wrap = document.getElementById('cubeNet');
   const N = app.size;
-  const faceMeta = [
-    { face: 'U', fi: 0, cls: 'net-u', label: N === 3 ? 'Top (U · Y)' : 'Top (U)' },
-    { face: 'L', fi: 4, cls: 'net-l', label: N === 3 ? 'Left (L · R)' : 'Left (L)' },
-    { face: 'F', fi: 2, cls: 'net-f', label: N === 3 ? 'Front (F · G)' : 'Front (F)' },
-    { face: 'R', fi: 1, cls: 'net-r', label: N === 3 ? 'Right (R · O)' : 'Right (R)' },
-    { face: 'B', fi: 5, cls: 'net-b', label: N === 3 ? 'Back (B · B)' : 'Back (B)' },
-    { face: 'D', fi: 3, cls: 'net-d', label: N === 3 ? 'Bottom (D · W)' : 'Bottom (D)' },
-  ];
+  const faceMeta = FACES.map((face, fi) => ({
+    face, fi, cls: 'net-' + face.toLowerCase(),
+    label: `${ENTRY_GUIDE[face].name} · ${COLORS[SOLVED_FACE_COLOR[face]].name}`,
+  }));
 
   wrap.innerHTML = faceMeta.map((fm) => {
     let cells = '';
@@ -304,31 +388,112 @@ function renderNet() {
       const col = app.inputState[idx];
       const hex = col && COLORS[col] ? COLORS[col].hex : '#CBD5E1';
       const locked = N === 3 && i === 4;
-      cells += `<button type="button" class="sticker-cell ${locked ? 'locked' : ''}" data-idx="${idx}" style="background:${hex}" aria-label="${fm.face} sticker ${i + 1}${locked ? ' (locked center)' : ''}" ${locked ? 'disabled' : ''}></button>`;
+      cells += `<button type="button" class="sticker-cell ${locked ? 'locked' : ''}" data-idx="${idx}" data-color="${col || ''}" style="background:${hex}" aria-label="${fm.face} sticker ${i + 1}: ${col ? COLORS[col].name : 'blank'}${locked ? ' (locked center)' : ''}" ${locked ? 'disabled' : ''}></button>`;
     }
     return `
-      <div class="net-face ${fm.cls}">
-        <span class="net-face-label">${fm.label}</span>
+      <div class="net-face ${fm.cls}" data-face="${fm.face}">
+        <button type="button" class="net-face-label" data-guide-face="${fm.face}" aria-label="How to enter ${fm.label}">${fm.label}</button>
         <div class="net-grid size-${N}">${cells}</div>
       </div>
     `;
   }).join('');
 
   wrap.querySelectorAll('.sticker-cell:not(.locked)').forEach((cell) => {
-    cell.addEventListener('click', () => {
-      const idx = Number(cell.dataset.idx);
-      app.inputState[idx] = app.selectedColor;
-      sound.click();
-      hideSolutionPlayer();
-      clearSolverError();
-      renderPalette();
-      renderNet();
-      solverCube3D.setState(app.inputState);
+    cell.addEventListener('click', () => enterSticker(Number(cell.dataset.idx)));
+  });
+  wrap.querySelectorAll('[data-guide-face]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      app.guideFace = btn.dataset.guideFace;
+      renderFaceGuide();
+      const guide = document.getElementById('faceGuide');
+      guide.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     });
+  });
+  renderFaceGuide();
+}
+
+function renderFaceGuide() {
+  const wrap = document.getElementById('faceGuide');
+  if (!wrap) return;
+  const existing = wrap.querySelector('.guide-grid');
+  if (existing && existing.dataset.face === (app.guideFace || 'F') &&
+      existing.classList.contains('size-' + app.size)) {
+    const N = app.size, face = app.guideFace || 'F';
+    const nb = neighborIndices(N, face);
+    const hex = idx => COLORS[app.inputState[idx]] ? COLORS[app.inputState[idx]].hex : '#CBD5E1';
+    existing.querySelectorAll('.guide-sticker').forEach(btn => paintStickerElement(btn, Number(btn.dataset.guideIdx)));
+    for (const side of ['above','below','left','right']) {
+      const strips = wrap.querySelectorAll('.guide-' + side + ' i');
+      nb[side].forEach((idx, i) => { if (strips[i]) strips[i].style.background = hex(idx); });
+    }
+    document.querySelectorAll('#cubeNet .net-face').forEach(el => {
+      el.classList.toggle('guide-selected', el.dataset.face === face);
+      el.classList.toggle('guide-suspect', el.dataset.face === app.suspectFace);
+    });
+    return;
+  }
+  const N = app.size;
+  const face = app.guideFace || 'F';
+  const g = ENTRY_GUIDE[face];
+  const nb = neighborIndices(N, face);
+  const base = FACES.indexOf(face) * N * N;
+  const order = ['F', 'R', 'B', 'L', 'U', 'D'];
+  const hex = idx => COLORS[app.inputState[idx]] ? COLORS[app.inputState[idx]].hex : '#CBD5E1';
+
+  const edge = (side, dir) => {
+    const other = g[side];
+    return `<div class="guide-edge guide-${side}"><span class="guide-edge-name">${COLORS[SOLVED_FACE_COLOR[other]].name}</span><span class="guide-strip ${dir}">${nb[side].map(i => `<i style="background:${hex(i)}"></i>`).join('')}</span></div>`;
+  };
+  let cells = '';
+  for (let i = 0; i < N * N; i++) {
+    const idx = base + i;
+    const locked = N === 3 && i === 4;
+    const col = app.inputState[idx];
+    cells += `<button type="button" class="guide-sticker ${locked ? 'locked' : ''}" data-guide-idx="${idx}" data-color="${col || ''}" style="background:${hex(idx)}" aria-label="Close-up ${face} sticker ${i + 1}: ${col ? COLORS[col].name : 'blank'}" ${locked ? 'disabled' : ''}></button>`;
+  }
+  const next = order[(order.indexOf(face) + 1) % order.length];
+
+  wrap.innerHTML = `
+    <div class="face-guide-tabs" role="group" aria-label="Choose a face for holding instructions">
+      ${order.map(f => `<button type="button" class="face-guide-tab ${f === face ? 'active' : ''}" data-face="${f}" aria-pressed="${f === face}">${ENTRY_GUIDE[f].name}</button>`).join('')}
+    </div>
+    <div class="face-guide-body">
+      <div class="guide-picture" aria-label="${faceName(face)} view">
+        ${edge('above','horizontal')}
+        ${edge('left','vertical')}
+        <div class="guide-grid size-${N}" data-face="${face}">${cells}</div>
+        ${edge('right','vertical')}
+        ${edge('below','horizontal')}
+      </div>
+      <div class="guide-copy">
+        <h3>${faceName(face)}</h3>
+        <p id="faceGuideText">${g.how}</p>
+        <p class="guide-small">Copy rows from left to right. The thin strips show the neighboring sides touching this face.</p>
+        <button type="button" class="btn btn-soft btn-sm" id="btnNextFace">Next face: ${ENTRY_GUIDE[next].name}</button>
+      </div>
+    </div>`;
+
+  wrap.querySelectorAll('.face-guide-tab').forEach(btn => btn.addEventListener('click', () => {
+    app.guideFace = btn.dataset.face;
+    renderFaceGuide();
+  }));
+  wrap.querySelectorAll('.guide-sticker:not(.locked)').forEach(btn => btn.addEventListener('click', () => {
+    enterSticker(Number(btn.dataset.guideIdx));
+    const closeup = [...document.querySelectorAll('#faceGuide .guide-sticker')].find(el => el.dataset.guideIdx === btn.dataset.guideIdx);
+    popSticker(closeup);
+  }));
+  document.getElementById('btnNextFace').addEventListener('click', () => {
+    app.guideFace = next;
+    renderFaceGuide();
+  });
+  document.querySelectorAll('#cubeNet .net-face').forEach(el => {
+    el.classList.toggle('guide-selected', el.dataset.face === face);
+    el.classList.toggle('guide-suspect', el.dataset.face === app.suspectFace);
   });
 }
 
-function showSolverError(msg) {
+function showSolverError(msg, suspect = null) {
+  app.suspectFace = suspect;
   const el = document.getElementById('solverError');
   el.textContent = msg;
   el.classList.remove('hidden');
@@ -336,6 +501,8 @@ function showSolverError(msg) {
 }
 
 function clearSolverError() {
+  app.suspectFace = null;
+  document.querySelectorAll('#cubeNet .guide-suspect').forEach(el => el.classList.remove('guide-suspect'));
   const el = document.getElementById('solverError');
   el.textContent = '';
   el.classList.add('hidden');
@@ -348,9 +515,14 @@ async function runSolve() {
   clearSolverError();
   stopSolutionPlayback();
 
-  const v = validateCube(app.size, app.inputState);
+  let v = validateCube(app.size, app.inputState);
   if (!v.valid) {
-    showSolverError(v.reason);
+    v = diagnoseCube(app.size, app.inputState, v);
+    showSolverError(v.reason, v.suspectFace || null);
+    if (v.suspectFace) {
+      app.guideFace = v.suspectFace;
+      renderFaceGuide();
+    }
     return;
   }
 
@@ -398,7 +570,7 @@ async function runSolve() {
     const states = [app.inputState.slice()];
     let cur = app.inputState.slice();
     for (const mv of moves) {
-      cur = applyMove(app.size, cur, mv);
+      cur = applySolutionMove(app.size, cur, mv);
       states.push(cur);
     }
 
@@ -409,6 +581,7 @@ async function runSolve() {
 
     solverCube3D.cancelAnimation();
     solverCube3D.setState(states[0]);
+    solverCube3D.resetView();
 
     showSolutionPlayer();
     sound.good();
@@ -438,6 +611,7 @@ function showSolutionPlayer() {
 function hideSolutionPlayer() {
   stopSolutionPlayback();
   document.getElementById('solutionCard').classList.add('hidden');
+  updateSolverOrientation(false);
 }
 
 function renderStagePills() {
@@ -485,6 +659,15 @@ function jumpToSolutionStep(stepIdx) {
 function updateSolutionUI() {
   const total = app.solutionMoves.length;
   const k = app.solStep;
+  const flips = app.solutionMoves.slice(0, k).filter(m => m === FLIP).length;
+  updateSolverOrientation(flips % 2 === 1);
+  const flipNotice = document.getElementById('solverFlipNotice');
+  const nextIsFlip = app.solutionMoves[k] === FLIP;
+  const didFlip = k > 0 && app.solutionMoves[k - 1] === FLIP;
+  flipNotice.classList.toggle('hidden', !(nextIsFlip || (didFlip && k < total) || didFlip));
+  flipNotice.textContent = nextIsFlip
+    ? 'Next: Flip it! White goes to the bottom. Keep the same front color facing you.'
+    : 'Flip it! White is now on the bottom and Yellow is on top. Keep holding it this way.';
   const hero = document.getElementById('currentMoveNotation');
   const stepLabel = document.getElementById('currentMoveStep');
   const eng = document.getElementById('currentMoveEnglish');
@@ -531,7 +714,7 @@ async function stepSolutionForward() {
   app.solStep++;
   updateSolutionUI();
   sound.click();
-  await solverCube3D.animateMove(mv, app.solutionStates[app.solStep], 300);
+  await solverCube3D.animateMove(mv, app.solutionStates[app.solStep], mv === FLIP ? 650 : 300);
   if (app.solStep === app.solutionMoves.length) {
     sound.celebrate();
   }
@@ -589,6 +772,21 @@ function updatePlayBtnUI() {
 // ============================================================
 // LEARN TAB — LESSONS, ANIMATED DEMO & "TRY IT!" PRACTICE
 // ============================================================
+function renderLearnOrientation(lesson, step) {
+  const el = document.getElementById('learnOrientation');
+  if (!lesson.yellowTop) {
+    el.classList.remove('flip');
+    el.innerHTML = '<strong>White on Top · Green in Front</strong><span>' +
+      (lesson.stepNum === 1 ? 'This is how you start holding your cube.' : 'Build the white layer here. Later, you will flip the cube.') + '</span>';
+  } else if (lesson.demoMoves[0] === FLIP && step === 0) {
+    el.classList.add('flip');
+    el.innerHTML = '<strong>Flip it! White goes to the bottom</strong><span>Your white layer is done. Turn the whole cube upside down, keeping Green facing you. Yellow will be on top.</span>';
+  } else {
+    el.classList.add('flip');
+    el.innerHTML = '<strong>Flip it! White goes to the bottom</strong><span>Hold Yellow on Top and Green in Front. Left and right swap when you flip: Orange is now on the right.</span>';
+  }
+}
+
 function currentLesson() {
   const list = getLessonsForSize(app.size);
   return list[Math.min(app.lessonIdx, list.length - 1)];
@@ -649,7 +847,9 @@ function setLearnMode(mode) {
   document.getElementById('learnPracticeControls').classList.toggle('hidden', mode !== 'practice');
 
   const lesson = currentLesson();
-  const startState = applyMoves(lesson.size, createSolved(lesson.size), lesson.setupMoves);
+  const startState = lessonStartState(lesson);
+  renderLearnOrientation(lesson, 0);
+  learnCube3D.resetView();
 
   if (mode === 'demo') {
     app.demoStep = 0;
@@ -673,11 +873,8 @@ async function stepDemoForward() {
   if (app.demoStep >= lesson.demoMoves.length) return false;
   const mv = lesson.demoMoves[app.demoStep];
   app.demoStep++;
-  const nextState = applyMoves(
-    lesson.size,
-    applyMoves(lesson.size, createSolved(lesson.size), lesson.setupMoves),
-    lesson.demoMoves.slice(0, app.demoStep)
-  );
+  const nextState = lessonStateAfter(lesson, app.demoStep);
+  renderLearnOrientation(lesson, app.demoStep);
   document.getElementById('learnDemoStatus').textContent = `Move ${app.demoStep}/${lesson.demoMoves.length}: ${mv} — ${describeMove(mv)}`;
   sound.click();
   await learnCube3D.animateMove(mv, nextState, 340);
@@ -752,6 +949,7 @@ function renderLearnKeypad() {
     buttons.push(f, f + "'");
     if (needsDouble.has(f)) buttons.push(f + '2');
   }
+  if (lesson.demoMoves.includes(FLIP)) buttons.push(FLIP);
 
   wrap.innerHTML = buttons.map((mv) => {
     const glow = app.tryShowHint && mv === nextMove ? 'hint-glow' : '';
@@ -771,6 +969,7 @@ async function handleTryMove(mv) {
   const nextState = applyMove(lesson.size, app.tryState, mv);
   app.tryHistory.push({ mv, prevState: app.tryState, prevStep: app.tryStep });
   app.tryState = nextState;
+  if (mv === FLIP) renderLearnOrientation(lesson, app.tryStep + (mv === expected ? 1 : 0));
 
   if (mv === expected) {
     app.tryStep++;
@@ -811,6 +1010,7 @@ async function handleTryUndo() {
   const last = app.tryHistory.pop();
   app.tryState = last.prevState;
   app.tryStep = last.prevStep;
+  renderLearnOrientation(currentLesson(), app.tryStep);
   sound.click();
   await learnCube3D.animateMove(invertMove(last.mv), app.tryState, 180);
   setTryFeedback('Undone! Try the highlighted move.', '');
@@ -1008,6 +1208,24 @@ function bindEvents() {
     sound.click();
   });
 
+  document.getElementById('btnPaletteToggle').addEventListener('click', () => {
+    app.entryMode = app.entryMode === 'cycle' ? 'palette' : 'cycle';
+    sound.click();
+    updateSolverGuideText();
+    renderPalette();
+  });
+
+  // Prevent iOS from selecting text, showing a callout, or zooming on rapid sticker taps.
+  for (const id of ['cubeNet', 'faceGuide']) {
+    const el = document.getElementById(id);
+    el.addEventListener('dblclick', (e) => {
+      if (e.target.closest('.sticker-cell, .guide-sticker')) e.preventDefault();
+    });
+    el.addEventListener('contextmenu', (e) => {
+      if (e.target.closest('.sticker-cell, .guide-sticker')) e.preventDefault();
+    });
+  }
+
   document.querySelectorAll('.method-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       app.solveMethod = btn.dataset.method;
@@ -1019,6 +1237,7 @@ function bindEvents() {
   document.getElementById('btnSolve').addEventListener('click', runSolve);
   document.getElementById('editStickersBtn').addEventListener('click', () => {
     hideSolutionPlayer();
+    solverCube3D.cancelAnimation();
     solverCube3D.setState(app.inputState);
   });
   document.getElementById('solRestart').addEventListener('click', () => {

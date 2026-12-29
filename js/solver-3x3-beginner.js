@@ -1,6 +1,7 @@
 // Cube Coach — 3x3 Beginner Layer-by-Layer Solver (Matches Learn Tab!)
 // Convention: Yellow on U (Top), White on D (Bottom), Green on F, Orange on R, Blue on B, Red on L
 // Works for ANY valid 3x3 cube state by reading each face's center color dynamically.
+import { flipCube, withWhiteFirstFlip } from './orientation.js';
 import {
   applyMove3x3, applyMoves3x3, isSolved3x3, simplifyMoves, validate3x3,
 } from './cube-model.js';
@@ -19,6 +20,7 @@ function rotY(moves, times) {
 }
 
 const RIGHT_TRIGGER = ['R', 'U', "R'", "U'"];
+const WHITE_TOP_CORNER = ["L'", "U'", 'L', 'U']; // flipped: R' D' R D
 const MID_RIGHT = ['U', 'R', "U'", "R'", "U'", "F'", 'U', 'F'];
 const MID_LEFT  = ["U'", "L'", 'U', 'L', 'U', 'F', "U'", "F'"];
 const YELLOW_CROSS_ALG = ['F', 'R', 'U', "R'", "U'", "F'"];
@@ -33,7 +35,7 @@ const ALL_MOVES_3 = [
   'F', "F'", 'F2', 'B', "B'", 'B2',
 ];
 
-export function solve3x3Beginner(state) {
+function solveWhiteBottom3x3(state) {
   const v = validate3x3(state);
   if (!v.valid) throw new Error(v.reason);
   if (isSolved3x3(state)) return [];
@@ -138,7 +140,7 @@ export function solve3x3Beginner(state) {
     for (const other of cornerSpecs) {
       const botCols = other.bot.map(i => cur[i]);
       if (hasColors(botCols, sp.cols)) {
-        push2(rotY(RIGHT_TRIGGER, other.rot));
+        push2(rotY(WHITE_TOP_CORNER, other.rot + 1));
         break;
       }
     }
@@ -151,7 +153,7 @@ export function solve3x3Beginner(state) {
 
     // Insert using Right Trigger (1 to 5 times) until cornerSolved!
     let tGuard = 0;
-    const trig = rotY(RIGHT_TRIGGER, sp.rot);
+    const trig = rotY(WHITE_TOP_CORNER, sp.rot + 1);
     while (!cornerSolved(cur, sp) && tGuard++ < 6) {
       push2(trig);
     }
@@ -426,4 +428,12 @@ export function solve3x3Beginner(state) {
   }
 
   return stages;
+}
+
+export function solve3x3Beginner(state) {
+  const v = validate3x3(state);
+  if (!v.valid) throw new Error(v.reason);
+  if (isSolved3x3(state)) return [];
+  const stages = solveWhiteBottom3x3(flipCube(3, state));
+  return withWhiteFirstFlip(3, stages, ['white-cross', 'white-corners']);
 }

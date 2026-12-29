@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { chromium } from '/usr/local/lib/pnpm/5/.pnpm/playwright@1.63.0-alpha-2026-08-31/node_modules/playwright/index.mjs';
 
+import { runEntryChecks } from './test-entry.mjs';
 const args = process.argv.slice(2);
 const urlArg = args.find(a => a.startsWith('--url='));
 const liveUrl = urlArg ? urlArg.slice(6) : null;
@@ -151,8 +152,10 @@ try {
   ok(jotHref === 'https://form.jotform.com/263617171599064', 'Jotform link mismatch: ' + jotHref);
 
   // Test invalid state rejection via sticker painting
+  await page.click('#btnPaletteToggle');
   await page.click('.swatch-btn[data-color="R"]');
-  await page.click('.sticker-cell:not(.locked)');
+  await page.click('#cubeNet .sticker-cell:not(.locked)');
+  await page.click('#btnPaletteToggle');
   await page.click('#btnSolve');
   await page.waitForTimeout(150);
   const errVisible = await page.isVisible('#solverError');
@@ -272,6 +275,7 @@ try {
 
   ok(errors.length === 0, 'E2E errors: ' + errors.join(' | '));
   await ctx.close();
+  await runEntryChecks({browser,targetUrl,ok,checkLayoutHealth,shotsDir});
   console.log(`ALL PLAYWRIGHT UI TESTS PASSED! (${passed} assertions)`);
 } finally {
   await browser.close();

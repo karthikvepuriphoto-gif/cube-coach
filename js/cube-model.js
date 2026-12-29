@@ -1,8 +1,8 @@
 // Cube Coach — Core 2x2 and 3x3 Cube Model, Moves, Validation, and Utilities
 // Orientation convention:
-//   U = Yellow (Top), D = White (Bottom), F = Green (Front),
-//   B = Blue (Back), R = Orange (Right), L = Red (Left)
-// (Standard Western cube held with Yellow on Top and Green facing you!)
+//   U = White (Top), D = Yellow (Bottom), F = Green (Front),
+//   B = Blue (Back), R = Red (Right), L = Orange (Left)
+// (Standard Western cube held with White on Top and Green facing you!)
 
 export const COLORS = {
   Y: { code: 'Y', name: 'Yellow', hex: '#FACC15', text: '#18223A' },
@@ -18,13 +18,12 @@ export const COLOR_ORDER = ['W', 'Y', 'G', 'B', 'R', 'O'];
 // Face order matches Kociemba / cubejs: U, R, F, D, L, B
 export const FACES = ['U', 'R', 'F', 'D', 'L', 'B'];
 
-// Default solved face colors (Yellow on Top, Green in Front -> Orange on Right, Red on Left, White on Bottom, Blue in Back)
 export const SOLVED_FACE_COLOR = {
-  U: 'Y',
-  R: 'O',
+  U: 'W',
+  R: 'R',
   F: 'G',
-  D: 'W',
-  L: 'R',
+  D: 'Y',
+  L: 'O',
   B: 'B',
 };
 
@@ -35,16 +34,17 @@ export const OPPOSITE_COLOR = {
 };
 
 export const FACE_NAMES = {
-  U: 'Top (Yellow)',
-  D: 'Bottom (White)',
+  U: 'Top (White)',
+  D: 'Bottom (Yellow)',
   F: 'Front (Green)',
   B: 'Back (Blue)',
-  R: 'Right (Orange)',
-  L: 'Left (Red)',
+  R: 'Right (Red)',
+  L: 'Left (Orange)',
 };
 
 // Plain-English descriptions for every move
 export function describeMove(move) {
+  if (move === 'Flip') return 'Flip it! White goes to the bottom. Keep the same front color facing you.';
   const face = move[0];
   const mod = move.slice(1);
   const faceWord = {
@@ -70,7 +70,7 @@ export function describeMove(move) {
 }
 
 export function invertMove(move) {
-  if (!move) return move;
+  if (!move || move === 'Flip') return move;
   const f = move[0];
   const m = move.slice(1);
   if (m === '2') return f + '2';
@@ -519,7 +519,7 @@ export function validate3x3(state) {
   return { valid: true, facelets: fState.join('') };
 }
 
-// Reference solved 2x2 corners in our standard Western color scheme (Y=U, O=R, G=F, W=D, R=L, B=B)
+// Reference solved 2x2 corners in our standard Western color scheme (W=U, R=R, G=F, Y=D, O=L, B=B)
 const STANDARD_2x2_CORNERS = CORNERS_2x2.map(([a, b, c]) => {
   const s = createSolved2x2();
   return [s[a], s[b], s[c]];
@@ -587,4 +587,30 @@ export function validate2x2(state) {
 
 export function validateCube(size, state) {
   return size === 2 ? validate2x2(state) : validate3x3(state);
+}
+
+// Default tap-to-enter behavior. Prefer the face's own color for a blank sticker.
+export function nextStickerColor(size, state, idx) {
+  const target = size * size;
+  const counts = Object.fromEntries(COLOR_ORDER.map(c => [c, 0]));
+  for (const c of state) if (c in counts) counts[c]++;
+  const current = state[idx];
+  const home = SOLVED_FACE_COLOR[FACES[Math.floor(idx / target)]];
+
+  if (!current) {
+    if (counts[home] < target) return home;
+    let best = COLOR_ORDER[0];
+    for (const c of COLOR_ORDER) if (counts[c] < counts[best]) best = c;
+    return best;
+  }
+
+  const start = COLOR_ORDER.indexOf(current);
+  const cycle = COLOR_ORDER.map((_, i) => COLOR_ORDER[(start + i + 1) % COLOR_ORDER.length])
+    .filter(c => c !== current);
+  // If a color is overused, allow every color so the child can correct mistakes.
+  const overused = COLOR_ORDER.some(c => counts[c] > target);
+  if (overused) return cycle[0];
+  const available = cycle.filter(c => counts[c] < target);
+  // A fully solved starting cube has every color complete; still allow changes.
+  return available[0] || cycle[0];
 }

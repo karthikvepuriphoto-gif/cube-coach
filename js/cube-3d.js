@@ -219,6 +219,8 @@ export class Cube3D {
 
   setState(state) {
     this.state = state ? state.slice() : null;
+    if (state) this.container.dataset.state = state.map(c => c || '-').join('');
+    this.container.dataset.animating = (this.animating || this.animQueue.length) ? '1' : '0';
     if (this.fallback || !state) return;
     for (let i = 0; i < state.length; i++) {
       const m = this.stickerMeshes[i];
@@ -259,9 +261,11 @@ export class Cube3D {
   _runNextAnim() {
     if (this.animQueue.length === 0) {
       this.animating = false;
+      this.container.dataset.animating = '0';
       return;
     }
     this.animating = true;
+    this.container.dataset.animating = '1';
     const item = this.animQueue.shift();
     const { move, nextState, durationMs, resolve } = item;
     const face = move[0];
@@ -276,7 +280,9 @@ export class Cube3D {
       F: { axis: 'z', sign: -1, filter: c => c.userData.gz === N - 1 },
       B: { axis: 'z', sign:  1, filter: c => c.userData.gz === 0 },
     };
-    const spec = axisMap[face];
+    const spec = move === 'Flip'
+      ? { axis: 'z', sign: 1, filter: () => true }
+      : axisMap[face];
     if (!spec) {
       this.setState(nextState);
       resolve();
@@ -284,7 +290,7 @@ export class Cube3D {
       return;
     }
 
-    const mult = mod === '2' ? 2 : mod === "'" ? -1 : 1;
+    const mult = move === 'Flip' ? 2 : mod === '2' ? 2 : mod === "'" ? -1 : 1;
     const targetAngle = spec.sign * mult * (Math.PI / 2);
 
     // Respect prefers-reduced-motion
@@ -304,7 +310,7 @@ export class Cube3D {
       if (nextState) this.setState(nextState);
       resolve();
       if (!cancelled) this._runNextAnim();
-      else this.animating = false;
+      else { this.animating = false; this.container.dataset.animating = '0'; }
     };
 
     this._finishCurrentAnim = finish;

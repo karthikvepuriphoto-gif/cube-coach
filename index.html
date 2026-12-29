@@ -96,7 +96,7 @@
             <div class="card stage-card">
               <div class="stage-header">
                 <div class="orient-badge" id="solverOrientTip">
-                  <span class="dot dot-y"></span> Yellow Top &middot; <span class="dot dot-g"></span> Green Front
+                  <span class="dot dot-w"></span> White Top &middot; <span class="dot dot-g"></span> Green Front
                 </div>
                 <button type="button" class="btn btn-ghost btn-sm" id="solverResetView">Reset View</button>
               </div>
@@ -115,6 +115,8 @@
               </div>
 
               <div class="stage-pills hidden" id="beginnerStagePills"></div>
+
+              <div class="flip-notice hidden" id="solverFlipNotice" role="status"></div>
 
               <div class="current-move-box" id="currentMoveBox">
                 <div class="move-hero" id="currentMoveNotation">Ready</div>
@@ -162,13 +164,19 @@
               <div class="painter-head">
                 <h1 class="section-title">Paint Your Scrambled Cube</h1>
                 <p class="muted-text" id="painterGuide">
-                  Hold your cube with <strong>Yellow center on Top</strong> and <strong>Green center facing You</strong>. Pick a color, then tap each sticker!
+                  Hold your cube with <strong>White center on Top</strong> and <strong>Green center facing You</strong>. Tap a sticker to change its color.
                 </p>
               </div>
 
+              <div class="entry-mode-row">
+                <p class="entry-order">Tap a face name above the net to see how to hold that face.</p>
+                <button type="button" class="btn btn-soft btn-sm" id="btnPaletteToggle" aria-pressed="false">Pick from palette</button>
+              </div>
               <div class="palette-bar" id="colorPalette" role="radiogroup" aria-label="Sticker color palette"></div>
 
               <div class="net-wrap" id="cubeNet" aria-label="Unfolded cube sticker net"></div>
+
+              <div class="face-guide" id="faceGuide" aria-label="How to hold the cube for each face"></div>
 
               <div class="quick-actions">
                 <button type="button" class="btn btn-soft btn-sm" id="btnScrambleInput">Random Scramble</button>
@@ -224,6 +232,7 @@
               <button type="button" class="btn btn-ghost btn-sm" id="learnResetView">Reset View</button>
             </div>
 
+            <div class="flip-notice" id="learnOrientation" aria-live="polite"></div>
             <div class="cube-viewport" id="learn3d" aria-label="Lesson 3D cube"></div>
 
             <!-- Demo Controls -->

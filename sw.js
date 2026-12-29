@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cube-coach-v1';
+const CACHE_NAME = 'cube-coach-v2';
 const ASSETS = [
   './',
   './index.html',
@@ -9,6 +9,9 @@ const ASSETS = [
   './icons/apple-touch-icon.png',
   './js/app.js',
   './js/cube-model.js',
+  './js/orientation.js',
+  './js/entry-guide.js',
+  './js/diagnostics.js',
   './js/cube-3d.js',
   './js/solver-2x2.js',
   './js/solver-3x3-beginner.js',
@@ -23,7 +26,7 @@ const ASSETS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS.map(url => new Request(url, { cache: 'reload' })))).then(() => self.skipWaiting())
   );
 });
 

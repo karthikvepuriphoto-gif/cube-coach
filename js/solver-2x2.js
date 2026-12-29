@@ -1,4 +1,5 @@
 // Cube Coach — 2x2 Optimal Solver (<=11 moves, Bidirectional BFS) + 2x2 Beginner Solver
+import { flipCube, withWhiteFirstFlip } from './orientation.js';
 import {
   FACES, OPPOSITE_COLOR, CORNERS_2x2,
   applyMove2x2, applyMoves2x2, isSolved2x2, invertMove, simplifyMoves, validate2x2,
@@ -152,7 +153,7 @@ export function solve2x2Optimal(state) {
 const SUNE = ['R', 'U', "R'", 'U', 'R', 'U2', "R'"];
 const CORNER_SWAP = ['R', 'U', "R'", "F'", 'R', 'U', "R'", "U'", "R'", 'F', 'R2', "U'", "R'", "U'"];
 
-export function solve2x2Beginner(state) {
+function solveWhiteBottom2x2(state) {
   const v = validate2x2(state);
   if (!v.valid) throw new Error(v.reason);
   if (isSolved2x2(state)) return [];
@@ -337,4 +338,12 @@ export function solve2x2Beginner(state) {
   }
 
   return stages;
+}
+
+export function solve2x2Beginner(state) {
+  const v = validate2x2(state);
+  if (!v.valid) throw new Error(v.reason);
+  if (isSolved2x2(state)) return [];
+  const stages = solveWhiteBottom2x2(flipCube(2, state));
+  return withWhiteFirstFlip(2, stages, ['first-layer']);
 }

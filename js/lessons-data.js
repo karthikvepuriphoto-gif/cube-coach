@@ -1,7 +1,8 @@
 // Cube Coach — Step-by-Step 3x3 & 2x2 Beginner Lessons
 // Every lesson's setupState is built by applying invertMoves(demoMoves) from a solved cube,
 // so watching the demo or completing "Try It!" lands cleanly on the solved goal!
-import { invertMoves } from './cube-model.js';
+import { FLIP, createYellowTopSolved, flipCube, applySolution } from "./orientation.js";
+import { invertMoves, createSolved, applyMoves } from './cube-model.js';
 
 function svgGrid3(cells, caption) {
   const palette = {
@@ -271,4 +272,80 @@ export const LESSONS_2x2 = [
 
 export function getLessonsForSize(size) {
   return size === 2 ? LESSONS_2x2 : LESSONS_3x3;
+}
+
+// Lesson orientation: build White on top, then flip White to the bottom.
+const byId = Object.fromEntries([...LESSONS_3x3, ...LESSONS_2x2].map(l => [l.id, l]));
+function setLessonMoves(l, moves) {
+  l.algorithm = moves.slice();
+  l.demoMoves = moves.slice();
+  l.setupMoves = invertMoves(moves.filter(m => m !== FLIP));
+}
+
+Object.assign(byId["3x3-1-notation"], {
+  explanation: byId["3x3-1-notation"].explanation + " Start with White on Top and Green facing you. Red is on your Right.",
+  casesHtml: svgGrid3("WWWWWWWWW", "U = Top (White)") + svgGrid3("GGGGGGGGG", "F = Front (Green)") + svgGrid3("RRRRRRRRR", "R = Right (Red)"),
+});
+
+const cross = byId["3x3-2-white-cross"];
+setLessonMoves(cross, ["D", "F2", "R2"]);
+Object.assign(cross, {
+  shortDesc: "Lift 4 white edges up to make a White Cross on top!",
+  explanation: "Hold White on Top and Green facing you. First make a Daisy on the bottom: 4 white edges around the Yellow center (drag the cube to look underneath). Turn the Bottom (D) until a white edge matches its side center, then turn that side twice (like F2) to lift it up. Do this for all 4 white edges!",
+  memoryPhrase: "Match the white edge, then lift it up: F2, R2!",
+  casesHtml: svgGrid3("XWXXYXXWX", "Daisy around Yellow") + svgGrid3("XWXWWWXWX", "White Cross on Top"),
+  practiceHint: "Turn D to match the White-Green and White-Red edges with their centers, then lift them with F2 and R2!",
+  allowedFaces: ["U", "D", "R", "F", "L", "B"],
+});
+
+const lift = ["R'", "D'", "R", "D"];
+const corners = byId["3x3-3-white-corners"];
+setLessonMoves(corners, lift);
+Object.assign(corners, {
+  shortDesc: "Lift all 4 white corners onto the top using one 4-move trick.",
+  explanation: "Keep White on Top. Find a White corner on the bottom. Turn the Bottom (D) so that corner sits right below where it belongs, between its two matching side centers. Turn the whole cube so that spot is at the front-right, keeping White on top. Repeat R' D' R D until the white corner clicks into the top. When the whole white layer is done, flip the cube so White goes to the bottom!",
+  memoryPhrase: "Right up, Bottom back, Right down, Bottom forward: lift the White corner!",
+  casesHtml: svgGrid3("XWXWWWXWX", "White Cross on Top") + svgGrid3("WWWWWWWWW", "Full White Layer!"),
+  practiceHint: "Do R' D' R D to lift the front-right White corner onto the top!",
+  allowedFaces: ["D", "R", "F"],
+});
+
+const middle = byId["3x3-4-middle-layer"];
+middle.demoMoves = [FLIP, ...middle.algorithm];
+middle.practiceHint = "Flip it! White goes to the bottom. Then insert the Green-Orange edge into the front-right slot!";
+
+Object.assign(byId["2x2-1-notation"], {
+  explanation: "A 2×2 cube is made of 8 corners and no centers or edges! Start with White on Top and Green facing you. Red is on your Right. R (Right), U (Top), and F (Front), together with their opposites when you flip, can solve it. Plain = clockwise, Prime (') = backwards, 2 = half-turn!",
+  casesHtml: svgGrid2("WWWW", "U = Top (White)") + svgGrid2("GGGG", "F = Front (Green)") + svgGrid2("RRRR", "R = Right (Red)"),
+});
+
+const first2 = byId["2x2-2-first-layer"];
+setLessonMoves(first2, lift);
+Object.assign(first2, {
+  title: "First Layer (White Top)",
+  shortDesc: "Build the entire White top layer with matching sides.",
+  explanation: "Hold White on Top. For each White corner on the bottom, turn the Bottom (D) to park it right below its empty top slot, between matching side colors. Put that spot at the front-right and repeat R' D' R D until the White corner is on top. When all 4 are done, flip the cube so White goes to the bottom!",
+  memoryPhrase: "Park below the slot, then lift: R' D' R D!",
+  casesHtml: svgGrid2("WWWX", "One White corner missing") + svgGrid2("WWWW", "White Layer Done!"),
+  practiceHint: "Do R' D' R D to lift the last White corner onto the top!",
+  allowedFaces: ["D", "R", "F"],
+});
+
+const yellow2 = byId["2x2-3-yellow-face"];
+yellow2.demoMoves = [FLIP, ...yellow2.algorithm];
+yellow2.practiceHint = "Flip it! White goes to the bottom. Then run Sune (R U R' U R U2 R') to turn all 4 top stickers Yellow!";
+
+for (const l of [...LESSONS_3x3, ...LESSONS_2x2]) {
+  const firstFlip = l.size === 3 ? 4 : 3;
+  l.yellowTop = l.stepNum >= firstFlip;
+}
+
+export function lessonStartState(l) {
+  const base = l.yellowTop ? createYellowTopSolved(l.size) : createSolved(l.size);
+  const s = applyMoves(l.size, base, l.setupMoves);
+  return l.demoMoves[0] === FLIP ? flipCube(l.size, s) : s;
+}
+
+export function lessonStateAfter(l, count) {
+  return applySolution(l.size, lessonStartState(l), l.demoMoves.slice(0, count));
 }
