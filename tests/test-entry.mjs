@@ -178,7 +178,17 @@ export async function runEntryChecks({browser,targetUrl,ok,checkLayoutHealth,sho
    await setSize(page,N);
    await page.click('#btnResetInput');
    ok(await page.locator('#colorPalette .swatch-btn').count()===0,label+': tap-to-cycle is default');
-   ok(/Tap a sticker to change its color/i.test(await page.textContent('#painterGuide')),label+': guide explains tapping');
+   if(N===2){
+    // Start fresh: the previous size was deliberately switched to manual mode.
+    await page.reload({waitUntil:"networkidle"});
+    await page.waitForSelector("#cubeNet .sticker-cell");
+    await setSize(page,N);
+    await page.click("#btnResetInput");
+   }
+   ok(await page.locator('[data-entry-mode="auto"]').getAttribute('aria-pressed')==='true',label+': automatic color change is default');
+   ok(/Tap a sticker to start changing its color/i.test(await page.textContent('#painterGuide')),label+': guide explains automatic tapping');
+   await page.click('[data-entry-mode="cycle"]');
+   ok(/Tap a sticker to change its color/i.test(await page.textContent('#painterGuide')),label+': guide explains manual tapping');
 
    const solved=[...('W'.repeat(N*N)+'R'.repeat(N*N)+'G'.repeat(N*N)+'Y'.repeat(N*N)+'O'.repeat(N*N)+'B'.repeat(N*N))].join('');
    ok(await page.locator('#solver3d').getAttribute('data-state')===solved,label+': 3D starts white top, green front, red right');
@@ -250,6 +260,7 @@ export async function runEntryChecks({browser,targetUrl,ok,checkLayoutHealth,sho
    await page.locator('#cubeNet .sticker-cell[data-idx="'+other+'"]').tap();
    ok(await colorAt(page,other)==='O',label+': palette paints selected color');
    await page.click('#btnPaletteToggle');
+   await page.click('[data-entry-mode="cycle"]');
    await page.locator('#cubeNet .sticker-cell[data-idx="'+other+'"]').tap();
    ok(await colorAt(page,other)==='Y',label+': cycle skips filled white after orange');
 
@@ -394,6 +405,7 @@ export async function runEntryChecks({browser,targetUrl,ok,checkLayoutHealth,sho
    ok(await page.locator('#cubeNet .net-face.guide-suspect').count()===1,label+': suspected face highlighted');
    await checkLayoutHealth(page,label+':error');
    await page.click('#btnPaletteToggle');
+   await page.click('[data-entry-mode="cycle"]');
 
 
    // Learn and practice default orientations.
@@ -432,9 +444,9 @@ export async function runEntryChecks({browser,targetUrl,ok,checkLayoutHealth,sho
   if(vi===3){
    await page.evaluate(async()=>{if(navigator.serviceWorker)await navigator.serviceWorker.ready;});
    const keys=await page.evaluate(()=>caches.keys());
-   ok(keys.includes('cube-coach-v2')&&!keys.includes('cube-coach-v1'),'Service worker uses new cache: '+keys.join(','));
+   ok(keys.includes('cube-coach-v3')&&!keys.includes('cube-coach-v2')&&!keys.includes('cube-coach-v1'),'Service worker uses new cache: '+keys.join(','));
    const cached=await page.evaluate(async()=>{
-     const c=await caches.open('cube-coach-v2');
+     const c=await caches.open('cube-coach-v3');
      return (await Promise.all(['./js/orientation.js','./js/entry-guide.js','./js/diagnostics.js'].map(u=>c.match(u)))).every(Boolean);
    });
    ok(cached,'New modules are cached for offline use');

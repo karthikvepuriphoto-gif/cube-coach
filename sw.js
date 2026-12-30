@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cube-coach-v2';
+const CACHE_NAME = 'cube-coach-v3';
 const ASSETS = [
   './',
   './index.html',

@@ -145,14 +145,17 @@
                 </button>
               </div>
 
-              <div class="speed-row">
-                <span class="speed-label">Speed:</span>
-                <div class="speed-group" role="group" aria-label="Animation speed">
-                  <button type="button" class="speed-btn" data-speed="0.5">Slow</button>
-                  <button type="button" class="speed-btn active" data-speed="1">Normal</button>
-                  <button type="button" class="speed-btn" data-speed="2">Fast</button>
+              <div class="timing-control" id="playTiming" role="group" aria-label="Play speed control">
+                  <div class="timing-head">
+                    <label for="playSpeed" id="playSpeedLabel">Play speed: 2.0 s</label>
+                    <span class="timing-note">Same speed for colors and moves</span>
+                  </div>
+                  <div class="timing-controls">
+                    <button type="button" class="timing-step" data-speed-step="0.5" aria-label="Slower: add half a second">🐢 <span>Slower</span></button>
+                    <input type="range" class="timing-range" id="playSpeed" min="0.5" max="4" step="0.5" value="2.5" aria-valuetext="2.0 seconds">
+                    <button type="button" class="timing-step" data-speed-step="-0.5" aria-label="Faster: remove half a second">🐇 <span>Faster</span></button>
+                  </div>
                 </div>
-              </div>
 
               <div class="move-cards-list" id="solutionMoveCards" aria-label="Solution move cards"></div>
             </div>
@@ -168,12 +171,25 @@
                 </p>
               </div>
 
-              <div class="entry-mode-row">
-                <p class="entry-order">Tap a face name above the net to see how to hold that face.</p>
-                <button type="button" class="btn btn-soft btn-sm" id="btnPaletteToggle" aria-pressed="false">Pick from palette</button>
+              <div class="entry-modes" role="group" aria-label="How to enter colors">
+                <button type="button" class="entry-mode-btn active" data-entry-mode="auto" aria-pressed="true">Auto change</button>
+                <button type="button" class="entry-mode-btn" data-entry-mode="cycle" aria-pressed="false">Tap each color</button>
+                <button type="button" class="entry-mode-btn" id="btnPaletteToggle" data-entry-mode="palette" aria-pressed="false">Pick from palette</button>
               </div>
               <div class="palette-bar" id="colorPalette" role="radiogroup" aria-label="Sticker color palette"></div>
 
+              <div class="timing-control" id="entryTiming" role="group" aria-label="Color speed control">
+                  <div class="timing-head">
+                    <label for="entrySpeed" id="entrySpeedLabel">Color speed: 2.0 s</label>
+                    <span class="timing-note">Same speed for colors and moves</span>
+                  </div>
+                  <div class="timing-controls">
+                    <button type="button" class="timing-step" data-speed-step="0.5" aria-label="Slower: add half a second">🐢 <span>Slower</span></button>
+                    <input type="range" class="timing-range" id="entrySpeed" min="0.5" max="4" step="0.5" value="2.5" aria-valuetext="2.0 seconds">
+                    <button type="button" class="timing-step" data-speed-step="-0.5" aria-label="Faster: remove half a second">🐇 <span>Faster</span></button>
+                  </div>
+                </div>
+              <p class="entry-order">Tap a face name above the net to see how to hold that face.</p>
               <div class="net-wrap" id="cubeNet" aria-label="Unfolded cube sticker net"></div>
 
               <div class="face-guide" id="faceGuide" aria-label="How to hold the cube for each face"></div>

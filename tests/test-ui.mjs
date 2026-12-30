@@ -5,6 +5,7 @@ import path from 'node:path';
 import { chromium } from '/usr/local/lib/pnpm/5/.pnpm/playwright@1.63.0-alpha-2026-08-31/node_modules/playwright/index.mjs';
 
 import { runEntryChecks } from './test-entry.mjs';
+import { runSpeedChecks } from './test-speed.mjs';
 const args = process.argv.slice(2);
 const urlArg = args.find(a => a.startsWith('--url='));
 const liveUrl = urlArg ? urlArg.slice(6) : null;
@@ -275,6 +276,7 @@ try {
 
   ok(errors.length === 0, 'E2E errors: ' + errors.join(' | '));
   await ctx.close();
+  await runSpeedChecks({browser,targetUrl,ok,checkLayoutHealth,shotsDir});
   await runEntryChecks({browser,targetUrl,ok,checkLayoutHealth,shotsDir});
   console.log(`ALL PLAYWRIGHT UI TESTS PASSED! (${passed} assertions)`);
 } finally {

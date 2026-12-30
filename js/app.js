@@ -15,6 +15,7 @@ import { sound } from './sound.js';
 
 const PROGRESS_KEY = 'cube-coach-progress-v1';
 const TIMES_KEY = 'cube-coach-times-v1';
+const SPEED_KEY = 'cube-coach-speed-v1';
 
 // ============================================================
 // KOCIEMBA WEB WORKER CLIENT (for 3x3 Fastest Solve)
@@ -67,7 +68,12 @@ const app = {
   tab: 'solver',
   // Solver
   selectedColor: 'W',
-  entryMode: 'cycle',
+  entryMode: 'auto',
+  speedSeconds: loadSpeed(),
+  autoIdx: null,
+  autoTimer: null,
+  solPlayToken: 0,
+  solNextTick: null,
   guideFace: 'F',
   suspectFace: null,
   inputState: createSolved(3),
@@ -100,6 +106,21 @@ const app = {
   timerRaf: null,
   timesBySize: loadTimes(),
 };
+
+function normalizeSpeed(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n < 0.5 || n > 4) return 2;
+  return Math.round(n * 2) / 2;
+}
+
+function loadSpeed() {
+  try {
+    const raw = localStorage.getItem(SPEED_KEY);
+    return raw === null ? 2 : normalizeSpeed(raw);
+  } catch {
+    return 2;
+  }
+}
 
 function loadProgress() {
   try {
@@ -184,6 +205,7 @@ function updateSoundIcons() {
 }
 
 function switchTab(tab) {
+  stopAutoCycle();
   app.tab = tab;
   stopSolutionPlayback();
   stopDemoPlayback();
@@ -207,6 +229,7 @@ function switchTab(tab) {
 
 function switchSize(newSize) {
   if (app.size === newSize) return;
+  stopAutoCycle();
   app.size = newSize;
   stopSolutionPlayback();
   stopDemoPlayback();
@@ -251,6 +274,7 @@ function switchSize(newSize) {
 // ============================================================
 // SOLVER TAB — PALETTE, 2D NET & VALIDATION
 // ============================================================
+const AUTO_GUIDE = '<strong>Tap a sticker to start changing its color.</strong> Tap it again to stop on the right color. Colors that already have all their stickers may be skipped.';
 const TAP_GUIDE = '<strong>Tap a sticker to change its color.</strong> Keep tapping until it matches your cube. Colors that already have all their stickers may be skipped.';
 
 function updateSolverGuideText() {
@@ -260,7 +284,7 @@ function updateSolverGuideText() {
     : 'Hold your 2×2 with <strong>White on Top</strong> and <strong>Green facing You</strong>. Red is on the Right, and Yellow is on the Bottom. Keep it steady while you copy each face.';
   const how = app.entryMode === 'palette'
     ? 'Pick a color from the palette, then tap each sticker to paint it.'
-    : TAP_GUIDE;
+    : app.entryMode === 'auto' ? AUTO_GUIDE : TAP_GUIDE;
   guide.innerHTML = hold + ' ' + how;
   updateSolverOrientation(false);
 }
@@ -292,9 +316,11 @@ function renderPalette() {
   wrap.setAttribute('role', palette ? 'radiogroup' : 'list');
   wrap.setAttribute('aria-label', palette ? 'Sticker color palette' : 'Sticker color counts');
 
-  const toggle = document.getElementById('btnPaletteToggle');
-  toggle.textContent = palette ? 'Use tap-to-change' : 'Pick from palette';
-  toggle.setAttribute('aria-pressed', String(palette));
+  document.querySelectorAll('[data-entry-mode]').forEach((btn) => {
+    const active = btn.dataset.entryMode === app.entryMode;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-pressed', String(active));
+  });
 
   wrap.innerHTML = COLOR_ORDER.map((code) => {
     const info = COLORS[code];
@@ -339,25 +365,99 @@ function paintStickerElement(cell, idx) {
   cell.setAttribute('aria-label', `${face} sticker ${i + 1}: ${col ? COLORS[col].name : 'blank'}${locked ? ' (locked center)' : ''}`);
 }
 
+function markAutoSticker() {
+  for (const [selector, attr] of [['#cubeNet .sticker-cell', 'idx'], ['#faceGuide .guide-sticker', 'guideIdx']]) {
+    document.querySelectorAll(selector).forEach((el) => {
+      const idx = Number(el.dataset[attr]);
+      const on = app.autoIdx !== null && idx === app.autoIdx;
+      el.classList.toggle('auto-cycling', on);
+      if (el.disabled) return;
+      if (on) {
+        el.setAttribute('aria-pressed', 'true');
+        const face = FACES[Math.floor(idx / (app.size * app.size))];
+        const col = app.inputState[idx];
+        el.setAttribute('aria-label', face + ' sticker ' + ((idx % (app.size * app.size)) + 1) + ': ' + (col ? COLORS[col].name : 'blank') + ', changing color. Tap to stop.');
+      } else {
+        el.removeAttribute('aria-pressed');
+      }
+    });
+  }
+}
+
+function stopAutoCycle() {
+  if (app.autoTimer !== null) clearTimeout(app.autoTimer);
+  app.autoTimer = null;
+  if (app.autoIdx !== null) {
+    const idx = app.autoIdx;
+    app.autoIdx = null;
+    markAutoSticker();
+    const cell = document.querySelector('#cubeNet .sticker-cell[data-idx="' + idx + '"]');
+    if (cell) paintStickerElement(cell, idx);
+    const closeup = document.querySelector('#faceGuide .guide-sticker[data-guide-idx="' + idx + '"]');
+    if (closeup) paintStickerElement(closeup, idx);
+  }
+}
+
+function scheduleAutoCycle() {
+  if (app.autoTimer !== null) clearTimeout(app.autoTimer);
+  app.autoTimer = null;
+  if (app.autoIdx === null) return;
+  app.autoTimer = setTimeout(() => {
+    app.autoTimer = null;
+    if (app.autoIdx === null || app.entryMode !== 'auto' || app.tab !== 'solver') {
+      stopAutoCycle();
+      return;
+    }
+    changeSticker(app.autoIdx, false);
+    scheduleAutoCycle();
+  }, app.speedSeconds * 1000);
+}
+
 function enterSticker(idx) {
   const N = app.size;
   if (N === 3 && idx % 9 === 4) return;
+  if (app.entryMode === 'auto') {
+    if (app.autoIdx === idx) {
+      stopAutoCycle();
+      sound.click();
+      return;
+    }
+    stopAutoCycle();
+    app.guideFace = FACES[Math.floor(idx / (N * N))];
+    hideSolutionPlayer();
+    clearSolverError();
+    app.autoIdx = idx;
+    // A blank sticker gets its smart starting color right away.
+    if (!app.inputState[idx]) changeSticker(idx, true);
+    else sound.click();
+    renderFaceGuide();
+    markAutoSticker();
+    scheduleAutoCycle();
+    return;
+  }
+  stopAutoCycle();
+  app.guideFace = FACES[Math.floor(idx / (N * N))];
+  changeSticker(idx, true);
+}
+
+function changeSticker(idx, tapped) {
+  const N = app.size;
   app.inputState[idx] = app.entryMode === 'palette'
     ? app.selectedColor
     : nextStickerColor(N, app.inputState, idx);
-  app.guideFace = FACES[Math.floor(idx / (N * N))];
-  sound.click();
+  if (tapped) sound.click();
   hideSolutionPlayer();
   clearSolverError();
 
   // Keep the same DOM nodes so fast repeated taps always hit the same sticker.
-  const cell = document.querySelector(`#cubeNet .sticker-cell[data-idx="${idx}"]`);
+  const cell = document.querySelector('#cubeNet .sticker-cell[data-idx="' + idx + '"]');
   if (cell) {
     paintStickerElement(cell, idx);
     popSticker(cell);
   }
   renderPalette();
   renderFaceGuide();
+  markAutoSticker();
   solverCube3D.setState(app.inputState);
 }
 
@@ -374,6 +474,7 @@ function popSticker(el) {
 }
 
 function renderNet() {
+  stopAutoCycle();
   const wrap = document.getElementById('cubeNet');
   const N = app.size;
   const faceMeta = FACES.map((face, fi) => ({
@@ -413,6 +514,11 @@ function renderNet() {
 }
 
 function renderFaceGuide() {
+  drawFaceGuide();
+  if (app.autoIdx !== null) markAutoSticker();
+}
+
+function drawFaceGuide() {
   const wrap = document.getElementById('faceGuide');
   if (!wrap) return;
   const existing = wrap.querySelector('.guide-grid');
@@ -512,6 +618,7 @@ function clearSolverError() {
 // SOLVER TAB — SOLVE & STEP-BY-STEP PLAYBACK
 // ============================================================
 async function runSolve() {
+  stopAutoCycle();
   clearSolverError();
   stopSolutionPlayback();
 
@@ -730,6 +837,39 @@ async function stepSolutionBack() {
   await solverCube3D.animateMove(mv, app.solutionStates[app.solStep], 240);
 }
 
+function renderSpeed() {
+  const text = app.speedSeconds.toFixed(1);
+  for (const [id, title] of [['entry', 'Color speed'], ['play', 'Play speed']]) {
+    document.getElementById(id + 'SpeedLabel').textContent = title + ': ' + text + ' s';
+    const input = document.getElementById(id + 'Speed');
+    input.value = String(4.5 - app.speedSeconds);
+    input.setAttribute('aria-valuetext', text + ' seconds');
+  }
+  document.querySelectorAll('.timing-step').forEach((btn) => {
+    const delta = Number(btn.dataset.speedStep);
+    btn.disabled = (delta < 0 && app.speedSeconds <= 0.5) || (delta > 0 && app.speedSeconds >= 4);
+  });
+  // Keep even a half-turn inside the chosen time between moves.
+  if (solverCube3D) solverCube3D.setSpeed(app.speedSeconds <= 0.5 ? 2 : app.speedSeconds <= 1 ? 1.5 : 1);
+}
+
+function setSpeedSeconds(value) {
+  const next = normalizeSpeed(value);
+  if (next === app.speedSeconds) {
+    renderSpeed();
+    return;
+  }
+  app.speedSeconds = next;
+  try { localStorage.setItem(SPEED_KEY, String(next)); } catch {}
+  renderSpeed();
+  // Restart the countdown for a sticker that is already cycling.
+  if (app.autoIdx !== null) scheduleAutoCycle();
+  if (app.solPlaying && app.solNextTick) {
+    clearTimeout(app.solPlayTimer);
+    app.solPlayTimer = setTimeout(app.solNextTick, app.speedSeconds * 1000);
+  }
+}
+
 function toggleSolutionPlayback() {
   if (app.solPlaying) {
     stopSolutionPlayback();
@@ -739,23 +879,35 @@ function toggleSolutionPlayback() {
     jumpToSolutionStep(0);
   }
   app.solPlaying = true;
+  const token = ++app.solPlayToken;
   updatePlayBtnUI();
 
   const tick = async () => {
-    if (!app.solPlaying) return;
+    if (!app.solPlaying || token !== app.solPlayToken) return;
+    app.solPlayTimer = null;
+    app.solNextTick = null;
+    const started = performance.now();
+    const used = app.speedSeconds;
     const more = await stepSolutionForward();
+    if (token !== app.solPlayToken) return;
     if (!more || !app.solPlaying) {
       stopSolutionPlayback();
       return;
     }
-    const pauseMs = Math.max(120, Math.round(420 / app.solSpeed));
-    app.solPlayTimer = setTimeout(tick, pauseMs);
+    // Start each move the chosen number of seconds after the previous one began.
+    const wait = used === app.speedSeconds
+      ? Math.max(0, app.speedSeconds * 1000 - (performance.now() - started))
+      : app.speedSeconds * 1000;
+    app.solNextTick = tick;
+    app.solPlayTimer = setTimeout(tick, wait);
   };
   tick();
 }
 
 function stopSolutionPlayback() {
   app.solPlaying = false;
+  app.solPlayToken++;
+  app.solNextTick = null;
   if (app.solPlayTimer) {
     clearTimeout(app.solPlayTimer);
     app.solPlayTimer = null;
@@ -1208,11 +1360,38 @@ function bindEvents() {
     sound.click();
   });
 
-  document.getElementById('btnPaletteToggle').addEventListener('click', () => {
-    app.entryMode = app.entryMode === 'cycle' ? 'palette' : 'cycle';
-    sound.click();
-    updateSolverGuideText();
-    renderPalette();
+  document.querySelectorAll('[data-entry-mode]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      stopAutoCycle();
+      const mode = btn.dataset.entryMode;
+      // Tapping the palette button again returns to the default automatic mode.
+      app.entryMode = mode === 'palette' && app.entryMode === 'palette' ? 'auto' : mode;
+      sound.click();
+      updateSolverGuideText();
+      renderPalette();
+    });
+  });
+
+  document.querySelectorAll('.timing-range').forEach((input) => {
+    // Moving the slider to the right makes changes faster.
+    input.addEventListener('input', () => setSpeedSeconds(4.5 - Number(input.value)));
+  });
+  document.querySelectorAll('.timing-step').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const next = Math.min(4, Math.max(0.5, app.speedSeconds + Number(btn.dataset.speedStep)));
+      setSpeedSeconds(next);
+      sound.click();
+    });
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      stopAutoCycle();
+      stopSolutionPlayback();
+    }
+  });
+  window.addEventListener('pagehide', () => {
+    stopAutoCycle();
+    stopSolutionPlayback();
   });
 
   // Prevent iOS from selecting text, showing a callout, or zooming on rapid sticker taps.
@@ -1254,15 +1433,6 @@ function bindEvents() {
     stepSolutionForward();
   });
   document.getElementById('solPlay').addEventListener('click', toggleSolutionPlayback);
-
-  document.querySelectorAll('.speed-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      app.solSpeed = Number(btn.dataset.speed);
-      solverCube3D.setSpeed(app.solSpeed);
-      document.querySelectorAll('.speed-btn').forEach((b) => b.classList.toggle('active', b === btn));
-      sound.click();
-    });
-  });
 
   // Learn buttons
   document.getElementById('lmodeDemo').addEventListener('click', () => { sound.click(); setLearnMode('demo'); });
@@ -1340,6 +1510,7 @@ function boot() {
   newScramble();
   renderTimerStats();
   bindEvents();
+  renderSpeed();
   initKociembaWorker();
   registerSW();
 }
